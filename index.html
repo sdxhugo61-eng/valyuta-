@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Valyuta Kurslari</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#2563eb',
+                        success: '#10b981',
+                        danger: '#ef4444',
+                        dark: '#0f172a',
+                        card: '#1e293b'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .rate-up { animation: pulse-green 0.5s; }
+        .rate-down { animation: pulse-red 0.5s; }
+        @keyframes pulse-green { 50% { background: rgba(16, 185, 129, 0.2); } }
+        @keyframes pulse-red { 50% { background: rgba(239, 68, 68, 0.2); } }
+    </style>
+</head>
+<body class="bg-dark text-white">
+    <!-- Header -->
+    <header class="bg-card border-b border-gray-800">
+        <div class="container mx-auto px-4 py-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <i class="fas fa-coins text-primary text-2xl"></i>
+                    <h1 class="text-2xl font-bold">Valyuta<span class="text-primary">Kurs</span></h1>
+                </div>
+                <div class="text-right">
+                    <p class="text-sm text-gray-400">Oxirgi yangilanish</p>
+                    <p id="lastUpdate" class="font-bold">---</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Converter -->
+    <section class="bg-card py-8 border-b border-gray-800">
+        <div class="container mx-auto px-4">
+            <div class="max-w-3xl mx-auto">
+                <h2 class="text-xl font-bold text-center mb-6">Konverter</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-gray-400 text-sm mb-2">Miqdor</label>
+                        <input type="number" id="amount" value="1" class="w-full bg-dark border border-gray-700 rounded-lg px-4 py-3 focus:border-primary text-xl" oninput="convert()">
+                    </div>
+                    <div>
+                        <label class="block text-gray-400 text-sm mb-2">Berilgan</label>
+                        <select id="fromCurrency" class="w-full bg-dark border border-gray-700 rounded-lg px-4 py-3 focus:border-primary" onchange="convert()">
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-gray-400 text-sm mb-2">Olinadigan</label>
+                        <select id="toCurrency" class="w-full bg-dark border border-gray-700 rounded-lg px-4 py-3 focus:border-primary" onchange="convert()">
+                        </select>
+                    </div>
+                </div>
+                <div class="text-center mt-4">
+                    <p class="text-gray-400">Natija:</p>
+                    <p id="result" class="text-3xl font-bold text-primary">---</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Filters -->
+    <section class="py-4 bg-card/50">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-wrap gap-4">
+                <input type="text" id="search" placeholder="Qidirish..." class="bg-dark border border-gray-700 rounded-lg px-4 py-2 focus:border-primary">
+                <select id="baseCurrency" class="bg-dark border border-gray-700 rounded-lg px-4 py-2 focus:border-primary" onchange="displayRates()">
+                    <option value="USD">USD asos</option>
+                    <option value="EUR">EUR asos</option>
+                    <option value="RUB">RUB asos</option>
+                    <option value="UZS">UZS asos</option>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <!-- Rates Grid -->
+    <main class="container mx-auto px-4 py-8">
+        <div id="ratesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        </div>
+    </main>
+
+    <!-- All Rates Table -->
+    <section class="container mx-auto px-4 py-8">
+        <h2 class="text-xl font-bold mb-4">Barcha Kurslar</h2>
+        <div class="bg-card rounded-xl overflow-hidden">
+            <table class="w-full">
+                <thead class="bg-dark">
+                    <tr>
+                        <th class="px-4 py-3 text-left">Valyuta</th>
+                        <th class="px-4 py-3 text-left">Nomi</th>
+                        <th class="px-4 py-3 text-right">Kurs</th>
+                        <th class="px-4 py-3 text-right">O'zgarish</th>
+                    </tr>
+                </thead>
+                <tbody id="ratesTable" class="divide-y divide-gray-800">
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-card py-6 border-t border-gray-800 mt-8">
+        <div class="container mx-auto px-4 text-center text-gray-400">
+            <p>Ma'lumotlar faqat ma'lumot uchun. Aniq kurslar uchun banklarga murojaat qiling.</p>
+        </div>
+    </footer>
+
+    <script>
+        const currencies = {
+            USD: { name: "AQSh Dollari", flag: "🇺🇸", symbol: "$" },
+            EUR: { name: "Yevro", flag: "🇪🇺", symbol: "€" },
+            GBP: { name: "Funt Sterling", flag: "🇬🇧", symbol: "£" },
+            JPY: { name: "Yena", flag: "🇯🇵", symbol: "¥" },
+            CNY: { name: "Yuan", flag: "🇨🇳", symbol: "¥" },
+            RUB: { name: "Rubl", flag: "🇷🇺", symbol: "₽" },
+            UZS: { name: "So'm", flag: "🇺🇿", symbol: "so'm" },
+            KZT: { name: "Tenge", flag: "🇰🇿", symbol: "₸" },
+            TRY: { name: "Lira", flag: "🇹🇷", symbol: "₺" },
+            INR: { name: "Rupee", flag: "🇮🇳", symbol: "₹" },
+            KRW: { name: "Von", flag: "🇰🇷", symbol: "₩" },
+            AED: { name: "Dirham", flag: "🇦🇪", symbol: "د.إ" },
+            SAR: { name: "Rial", flag: "🇸🇦", symbol: "﷼" },
+            USDT: { name: "Tether", flag: "💱", symbol: "₮" },
+            BTC: { name: "Bitcoin", flag: "₿", symbol: "₿" },
+            ETH: { name: "Ethereum", flag: "⟠", symbol: "Ξ" }
+        };
+
+        const rates = {
+            USD: 1,
+            EUR: 0.92,
+            GBP: 0.79,
+            JPY: 149.50,
+            CNY: 7.24,
+            RUB: 91.50,
+            UZS: 12350,
+            KZT: 450.20,
+            TRY: 32.15,
+            INR: 83.10,
+            KRW: 1320,
+            AED: 3.67,
+            SAR: 3.75,
+            USDT: 1,
+            BTC: 0.000015,
+            ETH: 0.00035
+        };
+
+        const previousRates = { ...rates };
+
+        function init() {
+            populateSelects();
+            displayRates();
+            convert();
+            updateTime();
+        }
+
+        function populateSelects() {
+            const from = document.getElementById('fromCurrency');
+            const to = document.getElementById('toCurrency');
+            
+            Object.keys(currencies).forEach(code => {
+                const c = currencies[code];
+                from.innerHTML += `<option value="${code}" ${code === 'USD' ? 'selected' : ''}>${c.flag} ${code}</option>`;
+                to.innerHTML += `<option value="${code}" ${code === 'UZS' ? 'selected' : ''}>${c.flag} ${code}</option>`;
+            });
+        }
+
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('lastUpdate').textContent = now.toLocaleString('uz-UZ');
+        }
+
+        function displayRates() {
+            const base = document.getElementById('baseCurrency').value;
+            const search = document.getElementById('search').value.toLowerCase();
+            const ratesData = getRatesForBase(base);
+
+            const filtered = Object.entries(currencies).filter(([code]) => {
+                return code.toLowerCase().includes(search) || currencies[code].name.toLowerCase().includes(search);
+            });
+
+            const grid = document.getElementById('ratesGrid');
+            grid.innerHTML = filtered.map(([code, c]) => {
+                const rate = ratesData[code];
+                const prev = previousRates[code] || rate;
+                const diff = ((rate - prev) / prev * 100).toFixed(2);
+                const trend = rate >= prev ? 'up' : 'down';
+                
+                return `
+                    <div class="bg-card rounded-xl p-4 border border-gray-800 ${trend === 'up' ? 'rate-up' : 'rate-down'}">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-2xl">${c.flag}</span>
+                            <span class="px-2 py-1 rounded text-xs font-bold ${diff >= 0 ? 'bg-success/20 text-success' : 'bg-danger/20 text-danger'}">
+                                ${diff >= 0 ? '+' : ''}${diff}%
+                            </span>
+                        </div>
+                        <p class="font-bold text-lg">${code}</p>
+                        <p class="text-gray-400 text-sm">${c.name}</p>
+                        <p class="text-primary text-xl font-bold mt-2">${formatRate(rate, code)}</p>
+                    </div>
+                `;
+            }).join('');
+
+            const table = document.getElementById('ratesTable');
+            table.innerHTML = filtered.map(([code, c]) => {
+                const rate = ratesData[code];
+                const prev = previousRates[code] || rate;
+                const diff = ((rate - prev) / prev * 100).toFixed(2);
+                
+                return `
+                    <tr class="hover:bg-dark/50">
+                        <td class="px-4 py-3"><span class="text-xl mr-2">${c.flag}</span>${code}</td>
+                        <td class="px-4 py-3 text-gray-400">${c.name}</td>
+                        <td class="px-4 py-3 text-right font-bold">${formatRate(rate, code)}</td>
+                        <td class="px-4 py-3 text-right ${diff >= 0 ? 'text-success' : 'text-danger'}">${diff >= 0 ? '+' : ''}${diff}%</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function getRatesForBase(base) {
+            const baseRate = rates[base];
+            const result = {};
+            
+            Object.keys(currencies).forEach(code => {
+                result[code] = rates[code] / baseRate;
+            });
+            
+            return result;
+        }
+
+        function formatRate(rate, code) {
+            if (code === 'UZS' || code === 'KZT') return rate.toFixed(2);
+            if (rate < 0.01) return rate.toFixed(6);
+            if (rate < 1) return rate.toFixed(4);
+            return rate.toFixed(2);
+        }
+
+        function convert() {
+            const amount = parseFloat(document.getElementById('amount').value) || 0;
+            const from = document.getElementById('fromCurrency').value;
+            const to = document.getElementById('toCurrency').value;
+
+            const inUSD = amount / rates[from];
+            const result = inUSD * rates[to];
+
+            document.getElementById('result').textContent = `${currencies[to].symbol} ${result.toLocaleString('uz-UZ', { maximumFractionDigits: 2 })} ${to}`;
+        }
+
+        document.getElementById('search').addEventListener('input', displayRates);
+        document.getElementById('baseCurrency').addEventListener('change', displayRates);
+
+        init();
+    </script>
+</body>
+</html>
